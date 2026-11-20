@@ -1,7 +1,9 @@
 import hashlib
 import hmac
 import json
-from django.conf import settings
+import logging
+
+from cryptography.fernet import InvalidToken
 from django.http import HttpResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -9,23 +11,39 @@ from django_q.tasks import async_task
 from businesses.models import Business
 from conversations.models import Contact, Handover, Message, ProcessedEvent
 
+log = logging.getLogger(__name__)
 
-def _valid_signature(request) -> bool:
+
+def _valid_signature(business, request) -> bool:
+    try:
+        secret = business.get_app_secret()
+    except InvalidToken:
+        log.error("Cannot decrypt app secret for %s (wrong FERNET_KEY?)", business.slug)
+        return False
+    if not secret:
+        return False
     sig = request.headers.get("X-Hub-Signature-256", "")
-    expected = "sha256=" + hmac.new(settings.META_APP_SECRET.encode(), request.body, hashlib.sha256).hexdigest()
+    expected = "sha256=" + hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(sig, expected)
 
 
 @csrf_exempt
-def webhook(request):
+def webhook(request, slug):
+    business = Business.objects.filter(slug=slug, active=True).first()
+    if not business:
+        return HttpResponse(status=404)
+
     if request.method == "GET":
+        token = request.GET.get("hub.verify_token", "")
         if (request.GET.get("hub.mode") == "subscribe"
-                and request.GET.get("hub.verify_token") == settings.WHATSAPP_VERIFY_TOKEN):
+                and business.verify_token
+                and hmac.compare_digest(token, business.verify_token)):
             return HttpResponse(request.GET.get("hub.challenge", ""))
         return HttpResponseForbidden()
     if request.method != "POST":
         return HttpResponse(status=405)
-    if not _valid_signature(request):
+    if not _valid_signature(business, request):
+        log.warning("Bad webhook signature for %s", slug)
         return HttpResponseForbidden()
     try:
         payload = json.loads(request.body)
@@ -33,19 +51,18 @@ def webhook(request):
         return HttpResponse(status=400)
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
-            _handle_value(change.get("value", {}))
+            _handle_value(business, change.get("value", {}))
     return HttpResponse("ok")  # always 200 fast; real work is queued
 
 
-def _handle_value(value: dict):
+def _handle_value(business, value: dict):
     pnid = value.get("metadata", {}).get("phone_number_id")
-    business = Business.objects.filter(phone_number_id=pnid, active=True).first()
-    if not business:
-        return
+    if pnid != business.phone_number_id:
+        return  # event is not for this business's number
     names = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
 
     for st in value.get("statuses", []):
-        Message.objects.filter(wa_msg_id=st.get("id")).update(
+        Message.objects.filter(wa_msg_id=st.get("id"), contact__business=business).update(
             delivery_status=st.get("status", ""),
             error_code=str((st.get("errors") or [{}])[0].get("code", "")))
 
@@ -67,8 +84,7 @@ def _handle_value(value: dict):
         msg = Message.objects.create(contact=contact, wa_msg_id=wamid, direction="in",
                                      sender="contact", body=body, msg_type=mtype)
         async_task("agents.runner.handle_inbound", msg.id)
-
-
+        
 def _handle_echo(business, e: dict):
     """Message typed by staff in the WhatsApp Business app (coexistence): AI goes silent."""
     wamid = e.get("id")

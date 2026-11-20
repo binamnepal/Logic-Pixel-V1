@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 staticfiles/
 venv/
+cloudflared.exe
+*.exe
+.venv/

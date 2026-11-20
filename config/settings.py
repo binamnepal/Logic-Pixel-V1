@@ -60,13 +60,17 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 FERNET_KEY = os.getenv("FERNET_KEY", "")
-META_APP_SECRET = os.getenv("META_APP_SECRET", "")
-WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gemini-flash-latest")
 AI_FALLBACK_MODEL = os.getenv("AI_FALLBACK_MODEL", "")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+
+# Email alerts. On Render's free tier SMTP is blocked, so use Brevo's HTTPS API there.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+EMAIL_FROM = os.getenv("EMAIL_FROM", "")  # a sender verified in Brevo
+EMAIL_FROM_NAME = os.getenv("EMAIL_FROM_NAME", "LogicPixel Bot")
+EMAIL_TIMEOUT = 10
 
 if os.getenv("EMAIL_HOST_USER"):
     EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")

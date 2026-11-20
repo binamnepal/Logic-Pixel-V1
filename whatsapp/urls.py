@@ -1,4 +1,6 @@
 from django.urls import path
-from .views import webhook
+from . import views
 
-urlpatterns = [path("", webhook)]
+urlpatterns = [
+    path("webhook/<slug:slug>/", views.webhook, name="whatsapp-webhook"),
+]
