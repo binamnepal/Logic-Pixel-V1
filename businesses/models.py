@@ -2,6 +2,7 @@ import secrets
 
 from cryptography.fernet import Fernet
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.db import models
 from django.utils.text import slugify
 
@@ -51,7 +52,21 @@ class Business(models.Model):
         super().save(*args, **kwargs)
 
     def get_staff_emails(self):
-        return [e.strip() for e in self.staff_email.split(",") if e.strip()]
+        """Emails typed in the Staff email field, plus every ACTIVE team member's account email.
+        Adding a staff account (with an email) therefore subscribes them to alerts automatically,
+        and deactivating the account unsubscribes them."""
+        emails = [e.strip() for e in self.staff_email.split(",") if e.strip()]
+        if self.pk:
+            for e in self.staffprofile_set.filter(user__is_active=True).values_list("user__email", flat=True):
+                e = (e or "").strip()
+                if e:
+                    emails.append(e)
+        seen, result = set(), []
+        for e in emails:  # de-duplicate, keep order
+            if e.lower() not in seen:
+                seen.add(e.lower())
+                result.append(e)
+        return result
 
     def set_token(self, token: str):
         self.access_token_enc = _fernet().encrypt(token.encode()).decode()
@@ -72,9 +87,23 @@ class StaffProfile(models.Model):
     """Links a staff user to ONE business so they only see that business's data."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff_profile")
     business = models.ForeignKey(Business, on_delete=models.CASCADE)
+    is_manager = models.BooleanField(
+        default=False,
+        help_text="Managers can add and manage staff accounts for THIS business only. "
+                  "Only a superuser can set this.")
 
     def __str__(self):
         return f"{self.user} -> {self.business}"
+
+
+class TeamMember(User):
+    """Proxy of User, used only so a business manager can manage their own staff
+    through a restricted admin page (see businesses/admin.py)."""
+
+    class Meta:
+        proxy = True
+        verbose_name = "team member"
+        verbose_name_plural = "team members"
 
 
 def scope_queryset(qs, user, path="business"):

@@ -50,6 +50,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 _db_url = os.getenv("DATABASE_URL", "").strip()
 if _db_url:
     DATABASES = {"default": dj_database_url.parse(_db_url, conn_max_age=60, conn_health_checks=True)}
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # Neon pooler drops server-side cursors
 else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 

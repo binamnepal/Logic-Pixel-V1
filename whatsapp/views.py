@@ -4,6 +4,7 @@ import json
 import logging
 
 from cryptography.fernet import InvalidToken
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -49,6 +50,8 @@ def webhook(request, slug):
         payload = json.loads(request.body)
     except ValueError:
         return HttpResponse(status=400)
+    if not isinstance(payload, dict):
+        return HttpResponse(status=400)
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             _handle_value(business, change.get("value", {}))
@@ -70,20 +73,26 @@ def _handle_value(business, value: dict):
         _handle_echo(business, e)
 
     for m in value.get("messages", []):
-        wamid = m.get("id")
-        _, created = ProcessedEvent.objects.get_or_create(event_id=wamid)
-        if not created:
-            continue  # duplicate delivery
-        contact, _ = Contact.objects.get_or_create(
-            business=business, wa_phone=m["from"], defaults={"name": names.get(m["from"], "")[:120]})
-        contact.last_contact_msg_at = timezone.now()
-        contact.followup_sent = False
-        contact.save(update_fields=["last_contact_msg_at", "followup_sent", "updated_at"])
+        wamid, sender = m.get("id"), m.get("from")
         mtype = m.get("type", "text")
-        body = m.get("text", {}).get("body", "") if mtype == "text" else f"[{mtype}]"
-        msg = Message.objects.create(contact=contact, wa_msg_id=wamid, direction="in",
-                                     sender="contact", body=body, msg_type=mtype)
-        async_task("agents.runner.handle_inbound", msg.id)
+        if not wamid or not sender or mtype == "reaction":
+            continue  # malformed, or an emoji reaction (not a question; don't answer it)
+        # All-or-nothing: the dedupe row, the message and the queued task commit together. If
+        # anything fails, Meta's retry is processed again instead of being skipped as a duplicate.
+        with transaction.atomic():
+            _, created = ProcessedEvent.objects.get_or_create(event_id=wamid)
+            if not created:
+                continue  # duplicate delivery
+            contact, _ = Contact.objects.get_or_create(
+                business=business, wa_phone=sender, defaults={"name": names.get(sender, "")[:120]})
+            contact.last_contact_msg_at = timezone.now()
+            contact.followup_sent = False
+            contact.save(update_fields=["last_contact_msg_at", "followup_sent", "updated_at"])
+            body = m.get("text", {}).get("body", "") if mtype == "text" else f"[{mtype}]"
+            msg = Message.objects.create(contact=contact, wa_msg_id=wamid, direction="in",
+                                         sender="contact", body=body, msg_type=mtype)
+            async_task("agents.runner.handle_inbound", msg.id)  # ORM broker: same transaction
+
         
 def _handle_echo(business, e: dict):
     """Message typed by staff in the WhatsApp Business app (coexistence): AI goes silent."""

@@ -3,7 +3,7 @@ import logging
 import time
 import requests
 from django.conf import settings
-from .prompts import FALLBACK, build_system
+from .prompts import FALLBACK, build_system, has_devanagari, language_rule
 
 log = logging.getLogger(__name__)
 RETRY_STATUS = {429, 500, 502, 503, 504}
@@ -56,18 +56,37 @@ def _parse(raw: str) -> dict:
     return json.loads(raw)
 
 
-def ask(business, contact, history) -> dict:
-    known = {k: v for k, v in {"name": contact.name, **(contact.attributes or {})}.items() if v}
-    messages = [{"role": "system", "content": build_system(business, known)}] + [
-        {"role": "user" if m.sender == "contact" else "assistant", "content": m.body}
-        for m in history if m.body]
+def _call_with_fallback(messages):
     try:
-        raw = _call(settings.AI_MODEL, messages)
+        return _call(settings.AI_MODEL, messages)
     except Exception:
         if not settings.AI_FALLBACK_MODEL:
             raise
-        raw = _call(settings.AI_FALLBACK_MODEL, messages)
+        return _call(settings.AI_FALLBACK_MODEL, messages)
+
+
+def ask(business, contact, history) -> dict:
+    known = {k: v for k, v in {"name": contact.name, **(contact.attributes or {})}.items() if v}
+    latest = next((m.body for m in reversed(history) if m.sender == "contact" and m.body), "")
+    messages = [{"role": "system", "content": build_system(business, known)}] + [
+        {"role": "user" if m.sender == "contact" else "assistant", "content": m.body}
+        for m in history if m.body]
+    # The model tends to ignore the general language rule (it answers Romanized Nepali in
+    # Devanagari), so state the exact script for THIS reply right after the conversation.
+    messages.append({"role": "system", "content": language_rule(latest)})
+    raw = _call_with_fallback(messages)
     data = _parse(raw)
+    # Safety net: student wrote in English letters but the reply has Devanagari -> retry once, then
+    # fall back to a safe English reply instead of sending the wrong script.
+    if not has_devanagari(latest) and has_devanagari(str(data.get("reply") or "")):
+        log.warning("Reply used Devanagari for a Latin-script message; retrying once")
+        retry = messages + [{"role": "system", "content": "Your last reply contained Devanagari. "
+                             "Rewrite the same answer using ONLY English letters. Return the same JSON."}]
+        data = _parse(_call_with_fallback(retry))
+        if has_devanagari(str(data.get("reply") or "")):
+            data["reply"] = FALLBACK
+            data["needs_staff"] = True
+            data["reason"] = "reply script mismatch"
     return {
         "reply": str(data.get("reply") or FALLBACK),
         "needs_staff": bool(data.get("needs_staff")),

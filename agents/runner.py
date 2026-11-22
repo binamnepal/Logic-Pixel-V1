@@ -43,7 +43,7 @@ def handle_inbound(message_id: int):
 
     if msg.msg_type != "text":
         reply(contact, "Sorry, I can only read text messages right now. Please type your question.")
-        contact.save()
+        contact.save(update_fields=["last_bot_msg_at", "updated_at"])
         return
 
     history = list(contact.messages.order_by("-created_at")[:12])[::-1]
@@ -54,9 +54,19 @@ def handle_inbound(message_id: int):
         result = {"reply": FALLBACK, "details": {}, "needs_staff": True, "pause_ai": False,
                   "reason": "AI error", "wants_consultation": False}
 
+    # The AI call can take a while. Staff may have pressed "Take over" meanwhile, or the student
+    # may have written again. Re-read those fields so we neither reply into a chat staff now own
+    # nor overwrite their change with our stale copy of the row.
+    contact.refresh_from_db(fields=["handover_active", "last_contact_msg_at"])
+    prev_status = contact.status
     apply_details(contact, result["details"])
     needs_staff = result["needs_staff"]
     compute_status(contact, needs_staff, result["wants_consultation"])
+
+    if contact.handover_active:
+        log.info("Handover started while the AI was thinking for contact %s; reply dropped", contact.pk)
+        contact.save(update_fields=["name", "attributes", "status", "updated_at"])
+        return
 
     if window_open(contact):
         sent = reply(contact, result["reply"])
@@ -68,18 +78,25 @@ def handle_inbound(message_id: int):
         needs_staff = True  # free-form messages are not allowed outside the 24h window
         result["reason"] = "window closed: " + (result["reason"] or "")
 
+    # Save only what this run changed (a full save() would overwrite concurrent edits).
+    fields = ["name", "attributes", "status", "last_bot_msg_at", "updated_at"]
     if result["pause_ai"]:
         contact.handover_active = True
-    contact.save()
+        fields.append("handover_active")
+    contact.save(update_fields=fields)
 
     if needs_staff:
         if not Handover.objects.filter(contact=contact, resolved_at__isnull=True).exists():
             Handover.objects.create(contact=contact, reason=(result["reason"] or "needs staff")[:200])
+        # A separate trigger when the AI goes silent, so a routine handover alert sent minutes
+        # earlier cannot swallow the "AI paused, please reply" one (30-min dedupe is per trigger).
+        trigger = "pause" if result["pause_ai"] else "handover"
         try:
-            notify_staff(business, contact, result["reason"] or "needs staff", "handover")
+            notify_staff(business, contact, result["reason"] or "needs staff", trigger)
         except Exception:
             log.exception("notify_staff failed for contact %s", contact.pk)
-    elif contact.status == Contact.Status.READY:
+    elif contact.status == Contact.Status.READY and prev_status != Contact.Status.READY:
+        # only on the transition into READY, not on every later message
         try:
             notify_staff(business, contact, "ready for consultation", "ready")
         except Exception:

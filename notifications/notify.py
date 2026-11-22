@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from django.utils import timezone
 from . import email as email_channel
@@ -5,9 +6,15 @@ from . import telegram
 from .models import Notification
 
 DEDUPE_MINUTES = 30
+logger = logging.getLogger(__name__)
 
 
 def notify_staff(business, contact, reason: str, trigger: str = "handover"):
+    emails = business.get_staff_emails()
+    if not business.telegram_chat_id and not emails:
+        logger.warning("No alert channel configured for %s: staff NOT notified (contact %s, %s)",
+                       business.slug or business.name, contact.pk, reason)
+        return
     since = timezone.now() - timedelta(minutes=DEDUPE_MINUTES)
     if Notification.objects.filter(contact=contact, trigger=trigger, ok=True, created_at__gte=since).exists():
         return  # one alert per contact per trigger every 30 minutes
@@ -24,7 +31,6 @@ def notify_staff(business, contact, reason: str, trigger: str = "handover"):
     if business.telegram_chat_id:
         log("telegram", telegram.send(business.telegram_chat_id, text))
 
-    emails = business.get_staff_emails()
     if emails:
         subject = f"[{business.name}] {contact.get_status_display()}: {contact.name or contact.wa_phone}"
         log("email", email_channel.send(emails, subject, text))
