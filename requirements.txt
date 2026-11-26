@@ -7,3 +7,5 @@ django-q2
 cryptography
 gunicorn
 whitenoise
+openpyxl
+django-unfold

@@ -1,0 +1,15 @@
+/* Native <select> popups (e.g. the "Select action" list) inherit the white text of the
+   purple action bar, which made the options unreadable. Give the options their own colours. */
+select option,
+select optgroup {
+    background-color: #ffffff;
+    color: #111827;
+}
+.dark select option,
+.dark select optgroup {
+    background-color: #1f2937;
+    color: #f3f4f6;
+}
+select option:disabled {
+    color: #9ca3af;
+}

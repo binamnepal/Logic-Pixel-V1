@@ -15,6 +15,7 @@ CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "")
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
+    "unfold",  # admin theme: must be listed before django.contrib.admin
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "django_q",
@@ -32,7 +33,7 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
-    "DIRS": [], "APP_DIRS": True,
+    "DIRS": [BASE_DIR / "templates"], "APP_DIRS": True,
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
@@ -59,6 +60,7 @@ TIME_ZONE = "Asia/Kathmandu"
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 FERNET_KEY = os.getenv("FERNET_KEY", "")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
@@ -86,3 +88,27 @@ else:
 
 # Free Render tier has 512 MB RAM, so one worker
 Q_CLUSTER = {"name": "bot", "workers": 1, "timeout": 180, "retry": 200, "orm": "default"}
+
+
+# --- Admin look and feel (django-unfold) ---------------------------------------------
+from django.templatetags.static import static  # noqa: E402
+
+UNFOLD = {
+    "STYLES": [lambda request: static("css/admin-custom.css")],
+    "SITE_TITLE": "LogicPixel Bot",
+    "SITE_HEADER": "LogicPixel Bot",
+    "SITE_SUBHEADER": "Student enquiries",
+    "SITE_SYMBOL": "forum",
+    "SHOW_HISTORY": False,
+    "SHOW_VIEW_ON_SITE": False,
+    "BORDER_RADIUS": "10px",
+    "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
+    "COLORS": {
+        "primary": {
+            "50": "#eef2ff", "100": "#e0e7ff", "200": "#c7d2fe", "300": "#a5b4fc",
+            "400": "#818cf8", "500": "#6366f1", "600": "#4f46e5", "700": "#4338ca",
+            "800": "#3730a3", "900": "#312e81", "950": "#1e1b4b",
+        },
+    },
+}
+LOGIN_REDIRECT_URL = "/admin/"

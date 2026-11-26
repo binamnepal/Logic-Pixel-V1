@@ -1,9 +1,10 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import PermissionDenied
 from django.utils.html import format_html
+from unfold.admin import ModelAdmin
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from .groups import ensure_groups
 from .models import Business, StaffProfile, TeamMember, scope_queryset
 
@@ -30,7 +31,7 @@ class BusinessForm(forms.ModelForm):
 
 
 @admin.register(Business)
-class BusinessAdmin(admin.ModelAdmin):
+class BusinessAdmin(ModelAdmin):
     form = BusinessForm
     list_display = ("name", "slug", "business_type", "phone_number_id", "active")
 
@@ -39,7 +40,7 @@ class BusinessAdmin(admin.ModelAdmin):
 
 
 @admin.register(StaffProfile)
-class StaffProfileAdmin(admin.ModelAdmin):
+class StaffProfileAdmin(ModelAdmin):
     list_display = ("user", "business", "is_manager")
     list_filter = ("business", "is_manager")
 
@@ -60,14 +61,16 @@ class TeamMemberCreationForm(UserCreationForm):
 
 
 @admin.register(TeamMember)
-class TeamMemberAdmin(UserAdmin):
+class TeamMemberAdmin(UserAdmin, ModelAdmin):
     """Lets a business manager add/manage staff for THEIR business only.
 
     A manager can never: see other businesses' users, see managers or superusers, grant
     superuser/permissions, or pick another business. Those fields are not in the form at all.
     Superusers get the normal full user form here.
     """
+    form = UserChangeForm
     add_form = TeamMemberCreationForm
+    change_password_form = AdminPasswordChangeForm
     list_display = ("username", "first_name", "last_name", "email", "is_active")
     list_filter = ("is_active",)
     readonly_fields = ("set_password_link",)

@@ -93,7 +93,8 @@ class AdminScopingTests(TestCase):
         r = self.client.get("/admin/businesses/teammember/")
         self.assertContains(r, "staff_a")
         self.assertNotContains(r, "staff_b")   # other business
-        self.assertNotContains(r, "root")      # superuser
+        # (not a plain "root" match: the Unfold theme's inline CSS contains ":root")
+        self.assertNotContains(r, f"/teammember/{self.su.pk}/change/")  # superuser
         self.assertNotContains(r, f"/teammember/{self.mgr_a.pk}/change/")  # managers/self not listed
 
     def test_manager_cannot_touch_other_users(self):

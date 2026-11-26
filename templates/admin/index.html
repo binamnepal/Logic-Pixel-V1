@@ -1,0 +1,78 @@
+{% extends 'admin/base.html' %}
+{% load i18n unfold %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+{% if kpis %}
+<div class="flex flex-col gap-6 mb-8">
+    <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        {% for k in kpis %}
+            {% component "unfold/components/card.html" with href=k.href %}
+                <div class="flex items-center gap-4">
+                    <div class="border border-primary-700 bg-primary-600 flex items-center h-[44px] justify-center rounded-default text-white w-[44px] shrink-0 dark:border-primary-500">
+                        <span class="material-symbols-outlined" style="font-size:24px">{{ k.icon }}</span>
+                    </div>
+                    <div class="flex flex-col">
+                        {% component "unfold/components/text.html" %}{{ k.title }}{% endcomponent %}
+                        {% component "unfold/components/title.html" %}{{ k.value }}{% endcomponent %}
+                    </div>
+                </div>
+            {% endcomponent %}
+        {% endfor %}
+    </div>
+
+    <div class="grid gap-4 grid-cols-1 lg:grid-cols-3">
+        {% component "unfold/components/card.html" with title="Leads by status" class="lg:col-span-1" %}
+            <div class="flex flex-col gap-4">
+                {% for row in status_rows %}
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>{{ row.label }}</span><strong>{{ row.count }}</strong>
+                        </div>
+                        <div class="h-2 w-full rounded-full bg-base-100 dark:bg-base-800">
+                            <div class="h-2 rounded-full bg-primary-600" style="width: {{ row.pct }}%"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+                <p class="text-subtle text-sm">{{ messages_week }} messages in the last 7 days</p>
+            </div>
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Latest students" class="lg:col-span-1" %}
+            <ul class="flex flex-col divide-y divide-base-200 dark:divide-base-800">
+                {% for c in recent_contacts %}
+                    <li class="py-2 flex justify-between gap-3 text-sm">
+                        <a class="font-medium text-primary-600 dark:text-primary-500"
+                           href="/admin/conversations/contact/{{ c.pk }}/change/">{{ c.name|default:c.wa_phone }}</a>
+                        <span class="text-subtle">{{ c.get_status_display }}</span>
+                    </li>
+                {% empty %}
+                    <li class="py-2 text-sm text-subtle">No students yet.</li>
+                {% endfor %}
+            </ul>
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Waiting for a human" class="lg:col-span-1" %}
+            <ul class="flex flex-col divide-y divide-base-200 dark:divide-base-800">
+                {% for h in open_handovers %}
+                    <li class="py-2 text-sm">
+                        <a class="font-medium text-primary-600 dark:text-primary-500"
+                           href="/admin/conversations/contact/{{ h.contact.pk }}/change/">{{ h.contact.name|default:h.contact.wa_phone }}</a>
+                        <div class="text-subtle">{{ h.reason }} · {{ h.started_at|timesince }} ago</div>
+                    </li>
+                {% empty %}
+                    <li class="py-2 text-sm text-subtle">Nobody is waiting.</li>
+                {% endfor %}
+            </ul>
+        {% endcomponent %}
+    </div>
+</div>
+{% endif %}
+
+{% include "unfold/helpers/dashboard_default.html" %}
+{% endblock %}

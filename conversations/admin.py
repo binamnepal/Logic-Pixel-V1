@@ -2,7 +2,9 @@ import re
 from django import forms
 from django.contrib import admin
 from django.utils import timezone
+from unfold.admin import ModelAdmin, TabularInline
 from businesses.models import scope_queryset
+from .export import export_contacts_excel
 from .models import Contact, Handover, Message
 
 
@@ -26,7 +28,7 @@ class ContactForm(forms.ModelForm):
         return phone
 
 
-class MessageInline(admin.TabularInline):
+class MessageInline(TabularInline):
     model = Message
     extra = 0
     can_delete = False
@@ -38,13 +40,15 @@ class MessageInline(admin.TabularInline):
 
 
 @admin.register(Contact)
-class ContactAdmin(admin.ModelAdmin):
+class ContactAdmin(ModelAdmin):
     form = ContactForm
     list_display = ("name", "wa_phone", "business", "country", "status", "handover_active", "last_contact_msg_at")
     list_filter = ("business", "status", "handover_active")
     search_fields = ("name", "wa_phone")
     inlines = [MessageInline]
-    actions = ["take_over", "hand_back_to_ai"]
+    list_per_page = 50
+    list_filter_submit = True
+    actions = ["take_over", "hand_back_to_ai", export_contacts_excel]
 
     @admin.display(description="Country")
     def country(self, obj):
@@ -103,7 +107,7 @@ class ContactAdmin(admin.ModelAdmin):
 
 
 @admin.register(Handover)
-class HandoverAdmin(admin.ModelAdmin):
+class HandoverAdmin(ModelAdmin):
     list_display = ("contact", "reason", "started_at", "resolved_at", "resolved_by")
 
     def get_queryset(self, request):
