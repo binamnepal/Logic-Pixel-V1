@@ -86,11 +86,8 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     DEFAULT_FROM_EMAIL = "bot@localhost"
 
-# Free Render tier has 512 MB RAM, so one worker
 Q_CLUSTER = {"name": "bot", "workers": 1, "timeout": 180, "retry": 200, "orm": "default"}
 
-
-# --- Admin look and feel (django-unfold) ---------------------------------------------
 from django.templatetags.static import static  # noqa: E402
 
 UNFOLD = {
@@ -98,16 +95,18 @@ UNFOLD = {
     "SITE_TITLE": "LogicPixel Bot",
     "SITE_HEADER": "LogicPixel Bot",
     "SITE_SUBHEADER": "Student enquiries",
-    "SITE_SYMBOL": "forum",
+    "SITE_ICON": lambda request: static("img/logo-mark.svg"),
+    "SITE_FAVICONS": [{"rel": "icon", "type": "image/svg+xml",
+                       "href": lambda request: static("img/logo-mark.svg")}],
     "SHOW_HISTORY": False,
     "SHOW_VIEW_ON_SITE": False,
     "BORDER_RADIUS": "10px",
     "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
     "COLORS": {
         "primary": {
-            "50": "#eef2ff", "100": "#e0e7ff", "200": "#c7d2fe", "300": "#a5b4fc",
-            "400": "#818cf8", "500": "#6366f1", "600": "#4f46e5", "700": "#4338ca",
-            "800": "#3730a3", "900": "#312e81", "950": "#1e1b4b",
+            "50": "#effefb", "100": "#c9fef2", "200": "#94fbe6", "300": "#5ff0d9",
+            "400": "#2fe2c5", "500": "#14b8a2", "600": "#0f766b", "700": "#115e57",
+            "800": "#175152", "900": "#134e48", "950": "#042f2c",
         },
     },
 }

@@ -59,7 +59,9 @@ def handle_inbound(message_id: int):
     # nor overwrite their change with our stale copy of the row.
     contact.refresh_from_db(fields=["handover_active", "last_contact_msg_at"])
     prev_status = contact.status
+    old_email = (contact.attributes or {}).get("email")
     apply_details(contact, result["details"])
+    new_email = (contact.attributes or {}).get("email") != old_email
     needs_staff = result["needs_staff"]
     compute_status(contact, needs_staff, result["wants_consultation"])
 
@@ -85,14 +87,14 @@ def handle_inbound(message_id: int):
         fields.append("handover_active")
     contact.save(update_fields=fields)
 
-    if needs_staff:
+    if needs_staff or (new_email and contact.handovers.filter(resolved_at__isnull=True).exists()):
         if not Handover.objects.filter(contact=contact, resolved_at__isnull=True).exists():
             Handover.objects.create(contact=contact, reason=(result["reason"] or "needs staff")[:200])
         # A separate trigger when the AI goes silent, so a routine handover alert sent minutes
         # earlier cannot swallow the "AI paused, please reply" one (30-min dedupe is per trigger).
         trigger = "pause" if result["pause_ai"] else "handover"
         try:
-            notify_staff(business, contact, result["reason"] or "needs staff", trigger)
+            notify_staff(business, contact, result["reason"] or "needs staff", trigger, force=new_email)
         except Exception:
             log.exception("notify_staff failed for contact %s", contact.pk)
     elif contact.status == Contact.Status.READY and prev_status != Contact.Status.READY:

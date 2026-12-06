@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% block content %}
+<div id="content-main" style="max-width: 640px">
+    <style>
+        input[type=file]::file-selector-button { margin-right: 10px; padding: 7px 14px; border: 0; border-radius: 8px;
+            background: #2fe2c5; color: #0f1120; font-weight: 600; cursor: pointer; }
+    </style>
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% include "unfold/helpers/messages/errornote.html" with errors=form.errors %}
+
+        <fieldset class="border border-base-200 mb-6 rounded-default shadow-xs p-3 dark:border-base-800">
+            <p class="text-subtle text-sm mb-4">Signed in as <strong>{{ request.user.get_username }}</strong></p>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-bottom:16px">
+                {% if photo %}
+                    <img src="{{ photo.image }}" alt="Your profile picture" width="80" height="80" style="border-radius:50%">
+                {% else %}
+                    <span class="material-symbols-outlined" style="font-size:80px">account_circle</span>
+                {% endif %}
+                <div>
+                    <label for="{{ form.photo.id_for_label }}" class="font-semibold text-sm block mb-2">{{ form.photo.label }}</label>
+                    {# The theme's script writes the chosen file name into the first text box found three #}
+                    {# levels above a file input. Give it its own unnamed box, so it cannot overwrite First name. #}
+                    <div><div><div>{{ form.photo }}</div></div><input type="text" hidden></div>
+                    <p class="text-subtle text-xs mt-2">{{ form.photo.help_text }}</p>
+                    {% if photo %}<label class="text-sm block mt-2">{{ form.remove_photo }} {{ form.remove_photo.label }}</label>{% endif %}
+                    <div class="text-red-600 text-sm">{{ form.photo.errors }}</div>
+                </div>
+            </div>
+
+            {% include "unfold/helpers/field.html" with field=form.first_name %}
+            {% include "unfold/helpers/field.html" with field=form.last_name %}
+            {% include "unfold/helpers/field.html" with field=form.email %}
+
+            <div class="border-t border-base-200 flex justify-between items-center -mx-3 pt-3 px-3 dark:border-base-800">
+                <a href="{% url 'admin:password_change' %}" class="text-primary-600 dark:text-primary-500">Change password</a>
+                {% component "unfold/components/button.html" with submit=1 %}Save profile{% endcomponent %}
+            </div>
+        </fieldset>
+    </form>
+</div>
+{% endblock %}

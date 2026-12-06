@@ -7,3 +7,7 @@ venv/
 cloudflared.exe
 *.exe
 .venv/
+
+.env.backup
+*.xlsx
+*.zip

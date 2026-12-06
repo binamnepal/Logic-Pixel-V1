@@ -42,7 +42,15 @@ def has_devanagari(text: str) -> bool:
 LATIN_RULE = ("LANGUAGE FOR THIS REPLY: the student's latest message uses English letters only. "
               "Write the whole reply using ONLY English letters (A-Z). If they wrote Nepali words in "
               "English letters (Romanized Nepali, e.g. 'fee kati ho'), answer in Romanized Nepali. "
-              "Never output Devanagari characters.")
+              "Never output Devanagari characters. "
+              "Romanized Nepali must sound like natural spoken Nepali, not English with 'cha' or 'le' added. "
+              "Build every sentence with Nepali words and Nepali word order. Keep English only for names and "
+              "common terms such as IELTS, university, course, visa, score, band, intake and staff. "
+              "Do not use words like 'generally', 'minimum', 'overall', 'specific', 'requirement' or 'confirm'; "
+              "say 'samanyataya', 'kamti ma', 'jamma', 'tapai ko', 'chahine kura', 'pakka garnu'. "
+              "Style example: 'Dherai jaso university ma yo kura course anusar farak huncha. "
+              "Tapai kun course padhna chahanu huncha?' "
+              "If their message is in English, ignore this style guidance and reply in normal English.")
 DEVANAGARI_RULE = ("LANGUAGE FOR THIS REPLY: the student's latest message is in Devanagari. "
                    "Write the whole reply in Nepali using Devanagari script only.")
 

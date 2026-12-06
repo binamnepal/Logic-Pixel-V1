@@ -15,6 +15,8 @@ def apply_details(contact: Contact, details: dict):
         if not isinstance(v, str) or not v.strip():
             continue
         v = v.strip()[:120]
+        if f == "email":
+            v = v.rstrip("?.,!;:")
         if f == "email" and not EMAIL_RE.match(v):
             continue
         if f == "name":

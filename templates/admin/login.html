@@ -1,0 +1,7 @@
+{% extends "admin/login.html" %}
+{% load static %}
+
+{% block content %}
+    <img src="{% static 'img/logo-mark.svg' %}" alt="LogicPixel" width="72" height="72" style="margin-bottom: 20px">
+    {{ block.super }}
+{% endblock %}

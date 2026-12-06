@@ -112,3 +112,10 @@ def scope_queryset(qs, user, path="business"):
         return qs
     profile = getattr(user, "staff_profile", None)
     return qs.filter(**{path: profile.business}) if profile else qs.none()
+
+
+class ProfilePhoto(models.Model):
+    """A small square photo kept in the database as a data URI, so it survives redeploys on hosts
+    whose disk is wiped (e.g. Render's free tier) and needs no file storage service."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile_photo")
+    image = models.TextField()

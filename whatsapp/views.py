@@ -22,6 +22,7 @@ def _valid_signature(business, request) -> bool:
         log.error("Cannot decrypt app secret for %s (wrong FERNET_KEY?)", business.slug)
         return False
     if not secret:
+        log.error("No app secret stored for %s", business.slug)
         return False
     sig = request.headers.get("X-Hub-Signature-256", "")
     expected = "sha256=" + hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
@@ -32,6 +33,7 @@ def _valid_signature(business, request) -> bool:
 def webhook(request, slug):
     business = Business.objects.filter(slug=slug, active=True).first()
     if not business:
+        log.warning("Webhook called for unknown or inactive business slug=%s", slug)
         return HttpResponse(status=404)
 
     if request.method == "GET":
@@ -61,6 +63,8 @@ def webhook(request, slug):
 def _handle_value(business, value: dict):
     pnid = value.get("metadata", {}).get("phone_number_id")
     if pnid != business.phone_number_id:
+        log.warning("Ignored event: payload phone_number_id=%r but business %s has %r",
+                    pnid, business.slug, business.phone_number_id)
         return  # event is not for this business's number
     names = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
 
@@ -82,6 +86,7 @@ def _handle_value(business, value: dict):
         with transaction.atomic():
             _, created = ProcessedEvent.objects.get_or_create(event_id=wamid)
             if not created:
+                log.info("Duplicate event %s skipped", wamid)
                 continue  # duplicate delivery
             contact, _ = Contact.objects.get_or_create(
                 business=business, wa_phone=sender, defaults={"name": names.get(sender, "")[:120]})
@@ -91,9 +96,10 @@ def _handle_value(business, value: dict):
             body = m.get("text", {}).get("body", "") if mtype == "text" else f"[{mtype}]"
             msg = Message.objects.create(contact=contact, wa_msg_id=wamid, direction="in",
                                          sender="contact", body=body, msg_type=mtype)
-            async_task("agents.runner.handle_inbound", msg.id)  # ORM broker: same transaction
+            task_id = async_task("agents.runner.handle_inbound", msg.id)  # ORM broker: same transaction
+            log.info("Queued handle_inbound for message %s (task %s)", msg.id, task_id)
 
-        
+
 def _handle_echo(business, e: dict):
     """Message typed by staff in the WhatsApp Business app (coexistence): AI goes silent."""
     wamid = e.get("id")

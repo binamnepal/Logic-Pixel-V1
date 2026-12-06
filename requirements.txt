@@ -9,3 +9,4 @@ gunicorn
 whitenoise
 openpyxl
 django-unfold
+Pillow

@@ -1,0 +1,32 @@
+{% load i18n %}
+{# One real button per admin action, replacing the theme's "Select action" dropdown. #}
+<div id="changelist-actions" class="actions lp-actions">
+    {{ action_form.select_across }}
+    <input type="hidden" name="index" value="0">
+
+    {% if actions_selection_counter %}
+        <div class="lp-count">
+            <span class="action-counter" data-actions-icnt="{{ cl.result_list|length }}">{{ selection_note }}</span>
+            {% if cl.result_count != cl.result_list|length %}
+                <span class="all hidden">{{ selection_note_all }}</span>
+                {% if not cl.model_admin.list_disable_select_all %}
+                    <span class="question hidden">
+                        <a href="#">{% blocktranslate with cl.result_count as total_count %}Select all {{ total_count }} {{ module_name }}{% endblocktranslate %}</a>
+                    </span>
+                    <span class="clear hidden"><a href="#">{% translate "Clear selection" %}</a></span>
+                {% endif %}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <div class="lp-buttons">
+        {% for value, label in action_form.fields.action.choices %}
+            {% if value %}
+                <button type="submit" name="action" value="{{ value }}" class="lp-btn lp-btn-{{ value }}">
+                    <span class="material-symbols-outlined">{% if value == "delete_selected" %}delete{% elif value == "export_contacts_excel" %}download{% elif value == "take_over" %}support_agent{% elif value == "hand_back_to_ai" %}smart_toy{% else %}play_arrow{% endif %}</span>
+                    {% if value == "delete_selected" %}Delete{% elif value == "export_contacts_excel" %}Excel{% else %}{{ label }}{% endif %}
+                </button>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
