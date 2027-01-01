@@ -39,8 +39,7 @@ def handle_inbound(message_id: int):
 
     if contact.handover_active:
         log.info("Skipping contact %s: handover_active is True (AI silent)", contact.pk)
-        return  # staff own this chat; AI stays silent, messages are still saved
-
+        return  
     if msg.msg_type != "text":
         reply(contact, "Sorry, I can only read text messages right now. Please type your question.")
         contact.save(update_fields=["last_bot_msg_at", "updated_at"])
@@ -54,9 +53,7 @@ def handle_inbound(message_id: int):
         result = {"reply": FALLBACK, "details": {}, "needs_staff": True, "pause_ai": False,
                   "reason": "AI error", "wants_consultation": False}
 
-    # The AI call can take a while. Staff may have pressed "Take over" meanwhile, or the student
-    # may have written again. Re-read those fields so we neither reply into a chat staff now own
-    # nor overwrite their change with our stale copy of the row.
+   
     contact.refresh_from_db(fields=["handover_active", "last_contact_msg_at"])
     prev_status = contact.status
     old_email = (contact.attributes or {}).get("email")
@@ -90,15 +87,12 @@ def handle_inbound(message_id: int):
     if needs_staff or (new_email and contact.handovers.filter(resolved_at__isnull=True).exists()):
         if not Handover.objects.filter(contact=contact, resolved_at__isnull=True).exists():
             Handover.objects.create(contact=contact, reason=(result["reason"] or "needs staff")[:200])
-        # A separate trigger when the AI goes silent, so a routine handover alert sent minutes
-        # earlier cannot swallow the "AI paused, please reply" one (30-min dedupe is per trigger).
         trigger = "pause" if result["pause_ai"] else "handover"
         try:
             notify_staff(business, contact, result["reason"] or "needs staff", trigger, force=new_email)
         except Exception:
             log.exception("notify_staff failed for contact %s", contact.pk)
     elif contact.status == Contact.Status.READY and prev_status != Contact.Status.READY:
-        # only on the transition into READY, not on every later message
         try:
             notify_staff(business, contact, "ready for consultation", "ready")
         except Exception:

@@ -1,13 +1,116 @@
-.env
-db.sqlite3
+
+# ======================================
+# PYTHON
+# ======================================
 __pycache__/
-*.pyc
-staticfiles/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+wheels/
+build/
+dist/
 venv/
-cloudflared.exe
-*.exe
+env/
+ENV/
 .venv/
 
-.env.backup
+# ======================================
+# ENVIRONMENT & SECRETS
+# ======================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.json
+credentials.json
+service-account*.json
+
+# ======================================
+# DJANGO
+# ======================================
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+static_root/
+
+# ======================================
+# DATABASE & BACKUPS
+# ======================================
+*.sqlite3
+*.db
+*.sql
+*.dump
+*.bak
+backups/
+database_backups/
+
+# ======================================
+# IDE & EDITORS
+# ======================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ======================================
+# TESTING & COVERAGE
+# ======================================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+
+# ======================================
+# LOGS & TEMPORARY FILES
+# ======================================
+logs/
+*.log.*
+tmp/
+temp/
+.cache/
+
+# ======================================
+# UPLOADS & USER DATA
+# ======================================
+uploads/
+user_uploads/
+exports/
+*.csv
 *.xlsx
-*.zip
+
+# ======================================
+# NODE (IF USED)
+# ======================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+.pnpm-debug.log*
+
+# ======================================
+# LOCAL EXECUTABLES
+# ======================================
+cloudflared.exe
+*.exe
+*.dll
+
+# ======================================
+# OS
+# ======================================
+.DS_Store
+Thumbs.db
+desktop.ini

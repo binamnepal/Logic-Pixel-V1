@@ -12,6 +12,7 @@ from django_q.tasks import async_task
 from businesses.models import Business
 from conversations.models import Contact, Handover, Message, ProcessedEvent
 
+
 log = logging.getLogger(__name__)
 
 
